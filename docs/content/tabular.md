@@ -3,7 +3,7 @@ status: ready
 summary: Exploratory analysis, preprocessing, and stroke-prediction modeling for a highly imbalanced tabular dataset.
 problem: Classify recorded stroke status from ten demographic, lifestyle, and clinical predictors.
 dataset: "[Stroke Prediction](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset), 5,110 observations with 12 attributes."
-colab: "https://colab.research.google.com/drive/1rxS_ggmzLzQsWN03aDWqbb8kVlQ20vi1?usp=sharing"
+colab: "https://colab.research.google.com/drive/1RPY8iYSJSIQKrHuNFOY_rPZk5jpeMDRQ?usp=sharing"
 notebook: "https://github.com/tatkien/programming-for-ai/blob/main/tabular_part_assingment.ipynb"
 pdf: "assets/tabular/tabular-report.pdf"
 video: ""
