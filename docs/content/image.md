@@ -5,7 +5,7 @@ problem: Detect plant regions in field photographs and classify 27 disease and h
 dataset: "[Roboflow FieldPlant](https://universe.roboflow.com/plant-disease-detection/fieldplant), 5,156 images and 8,580 annotated boxes. Paper: [doi:10.1109/ACCESS.2023.3263042](https://doi.org/10.1109/ACCESS.2023.3263042)."
 colab: "https://colab.research.google.com/drive/1iIgivdhGo6RJguEbPvl4Yfu96qKUg7ZO?usp=sharing"
 notebook: "https://github.com/tatkien/programming-for-ai/blob/main/image_part_assignment.ipynb"
-pdf: ""
+pdf: "https://github.com/tatkien/programming-for-ai/blob/main/docs/assets/image/main.pdf"
 video: ""
 ---
 
@@ -95,6 +95,16 @@ The classical pipeline evaluates three proposal mechanisms with a strict green m
 | ExG and HSV, expanded mask | 0.316 | 24.4% | 1.73 |
 | GrabCut, green mask | 0.327 | 26.3% | 1.25 |
 | GrabCut, expanded mask | 0.327 | 26.3% | 1.25 |
+
+The expanded mask keeps the green control, then adds yellow or brown only when that color touches nearby green tissue or forms a compact region by itself. Raw yellow and raw brown are the unfiltered color responses, so they still contain soil and speckle that the guarded union rejects.
+
+![Yellow/brown disease image: green control, raw yellow and brown masks, guarded union, and green-mask watershed proposals against the ground-truth box](assets/image/expand_mask_yellow_brown.png)
+
+On this yellow/brown disease image, raw yellow and raw brown are mostly scattered specks. The guarded union stays close to the green control and does not recover the small red ground-truth box. The blue boxes are proposals from watershed with the green mask, and they cover broader leaf regions instead of that tight annotation.
+
+![Median-coverage corn leaf: the green control drops yellow streaks, and the guarded union adds streaks that touch green tissue](assets/image/expand_mask_median.png)
+
+On this median-coverage leaf, the green control drops the yellow streaks. The guarded union adds the streaks that lie against green tissue, so the mask follows more of the leaf than the green control does. The red ground-truth box still covers the whole leaf, while the blue proposals remain partial strips. Expanding the mask changes which pixels count as foreground without producing a box that matches the annotation.
 
 ![Validation examples comparing red ground-truth boxes with blue boxes from the selected classical proposal method](assets/image/proposal_methods.png)
 

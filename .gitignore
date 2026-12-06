@@ -1,6 +1,7 @@
 # Course materials — keep local, do not push
 assignment-vne-v3.pdf
 GUIDE.md
+/report/
 
 # Python
 __pycache__/
@@ -20,3 +21,19 @@ runs/
 
 # Local scratch dumps (agent/debug cell exports)
 _*.txt
+
+# Temporary directory
+tmp/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.loa
+*.lof
+*.lot
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.csv
