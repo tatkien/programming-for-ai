@@ -1,160 +1,110 @@
 ---
 status: ready
-summary: EDA-first study of plant-disease localization and classification using a classical proposal pipeline and YOLO26n
+summary: YOLO26n achieved 0.730 test mAP@0.50 and 0.579 mAP@0.50:0.95 across 25 FieldPlant classes after duplicate screening.
 problem: Detect plant regions in field photographs and classify 27 disease and health classes
-dataset: "[Roboflow FieldPlant](https://universe.roboflow.com/plant-disease-detection/fieldplant), 5,156 images and 8,580 annotated boxes. Paper: [doi:10.1109/ACCESS.2023.3263042](https://doi.org/10.1109/ACCESS.2023.3263042)."
-colab: "https://colab.research.google.com/drive/1iIgivdhGo6RJguEbPvl4Yfu96qKUg7ZO?usp=sharing"
+dataset: "[Roboflow FieldPlant](https://universe.roboflow.com/plant-disease-detection/fieldplant), 4,854 of 5,156 photographs retained after duplicate screening. Paper: [doi:10.1109/ACCESS.2023.3263042](https://doi.org/10.1109/ACCESS.2023.3263042)."
+colab: "https://colab.research.google.com/drive/1mW8tB1TZM61_wQfw8NlHz4ytCpepSgh8?usp=sharing"
 notebook: "https://github.com/tatkien/programming-for-ai/blob/main/image_part_assignment.ipynb"
 pdf: "https://github.com/tatkien/programming-for-ai/blob/main/docs/assets/image/main.pdf"
-video: ""
+video: "https://youtu.be/SrKEOh6OiNI"
 ---
 
 ## Problem and dataset
 
-FieldPlant contains **5,156 field photographs, 8,580 annotated objects, and 27 classes** from cassava, corn, and tomato. The task has two parts: locate each annotated plant region, then assign its class. The images include clean single-object cases, crowded plants, large changes in object size, and background vegetation that resembles the target.
+A single field photograph can show both healthy and diseased leaves. YOLO26n predicts a box and a label for each annotated region across 27 cassava, corn and tomato classes. The original [FieldPlant export](https://universe.roboflow.com/plant-disease-detection/fieldplant) contains **5,156 photographs and 8,580 boxes**.
 
-Original source: [Roboflow FieldPlant](https://universe.roboflow.com/plant-disease-detection/fieldplant). Paper: [doi:10.1109/ACCESS.2023.3263042](https://doi.org/10.1109/ACCESS.2023.3263042).
+## Duplicate screening before splitting
 
-### Tomato examples
+SHA-256 found 231 pairs of byte-identical files. We also compared 64-bit perceptual hashes (pHash), which capture coarse visual structure. The 80%, 85% and 90% thresholds recovered every exact pair and flagged 349, 142 and 87 additional pairs, respectively.
 
-![Tomato images showing one annotated leaf, several leaves, the smallest tomato box, and the largest tomato box](assets/image/tomato_samples.png)
+![Exact and additional pairs at each similarity threshold](assets/image/duplicate_comparison.png)
 
-The examples show why a single summary image is not representative. Some photographs contain one clear leaf, while others contain several overlapping annotations. Box size also varies from small local regions to an object covering most of the photograph.
+Only the **90% threshold** determined which images to keep. It allows up to six differing bits. The 318 matching pairs involved 599 files, with some files appearing in several pairs. In filename order, we kept each photograph unless it matched one already retained. This excluded **302 photographs and 504 boxes**.
+
+We split the remaining photographs by their most frequent class using seed 42. All boxes from a photograph stayed together. Singleton majority classes stayed in training.
+
+| Partition | Photographs | Boxes | Classes present |
+| --- | ---: | ---: | ---: |
+| Training | 3,398 | 5,698 | 27 |
+| Validation | 728 | 1,182 | 25 |
+| Test | 728 | 1,196 | 25 |
+| **Total** | **4,854** | **8,076** | **27** |
 
 ## Exploratory data analysis
 
+All 4,854 retained images were readable and all 8,076 boxes passed the annotation checks. The plots below use the training split before repetition or augmentation.
+
 ### Class imbalance and split coverage
 
-![Horizontal bars comparing distinct training images and training boxes for all 27 classes](assets/image/class_distribution.png)
+Cassava Mosaic, Tomato Brown Spots and Corn leaf blight account for **62.8% of training boxes**. Ten classes have fewer than 20 boxes. Corn Charcoal and Tomato bacterial wilt are absent from both holdouts, so the evaluation covers 25 classes.
 
-The three largest classes, Tomato Brown Spots, Cassava Mosaic, and Corn leaf blight, account for **64.2% of all training boxes**. **Ten classes have fewer than 20 training boxes.** At the extreme, Corn Charcoal has one training image and one box, while Tomato bacterial wilt has one training image and two boxes. **Neither class has a validation or test example**, so held-out performance cannot be estimated for them.
-
-**Overall accuracy would hide weak performance on rare classes** because common classes dominate it. We therefore report macro-F1 and per-class support, and use class-aware repetition when training YOLO. Classes with 20 to 99 training boxes receive 2x repetition, classes with 10 to 19 receive 3x, and classes with fewer than 10 receive 4x.
+![Distinct training photographs and annotated boxes for each of the 27 classes](assets/image/class_distribution.png)
 
 ### Objects per image
 
-![Histogram of valid annotated boxes per training image](assets/image/leaf_counts.png)
+Before repetition, 62.6% of training photographs contain one annotation, 37.4% contain several and 18.1% of all photographs in training contain at least three.
 
-Among 3,609 readable training images, **63.3% contain one annotated object, 36.7% contain multiple objects, and 17.5% contain more than two**. The classical proposal stage keeps at most two boxes per image. Even if those boxes were placed perfectly, **this rule limits count-based recall to 82.3%** because additional objects cannot be returned.
+![Distribution of the number of boxes per training photograph](assets/image/leaf_counts.png)
 
 ### Where annotations appear
 
-![Heatmaps of normalized annotation centers for all plants and for cassava, corn, and tomato](assets/image/box_center_heatmap.png)
+The central quarter of the image contains **65.7% of box centers**. The concentration is highest for corn (71.1%), followed by cassava (64.1%) and tomato (60.5%). This pattern makes predictions near the frame edges worth checking.
 
-Across the training set, **65.6% of annotation centers fall inside the central quarter of the image**. Cassava and corn show a particularly clear center concentration, while tomato is more dispersed. This describes how the dataset was photographed and annotated; it does not mean that real objects always occur near the center. Error analysis must still include objects near image edges.
+![Training box centers for all crops and separately for cassava, corn and tomato](assets/image/box_center_heatmap.png)
 
 ### Classes that occur together
 
-![Conditional co-occurrence heatmap for class pairs found in the same training image](assets/image/class_cooccurrence.png)
+Of the 97 training photographs with healthy tomato annotations, **89 also contain tomato blight**. Corn Healthy and Corn leaf blight occur together in 19 photographs. These mixed scenes explain why the task needs labels for individual regions.
 
-**Seven distinct class pairs occur in the same training images.** The strongest supported pair is Tomato healthy with Tomato blight leaf: **93 images contain both**. Because the heatmap is conditional, direction matters. Those 93 images represent **89.4% of images containing Tomato healthy but only 37.3% of images containing Tomato blight leaf**.
+![Tomato training examples with single, multiple, small and large annotated regions](assets/image/tomato_samples.png)
 
-Some large percentages come from only one or a few images and should not be treated as stable relationships. The split keeps all boxes from an image file together, preventing annotations from the same file from entering different splits. A separate duplicate audit found identical files across splits; that issue is reported under limitations.
+### Object scale
 
-### HSV and HOG feature dimensionality
+At a 640-pixel input size, the median resized short side of a training box is 220 pixels. Only six boxes have a short side below 32 pixels. Disease symptoms can still occupy a small part of a large annotated leaf.
 
-![Cumulative explained variance from PCA on class-capped HSV and HOG training features](assets/image/pca_cumulative_variance.png)
+## Model selection rationale
 
-The first two principal components retain only **21.2% of the variance** in the HSV and HOG representation. Reaching 80% requires **132 components**, and reaching 90% requires **227 components**. The handcrafted representation is therefore spread across many dimensions. A two-dimensional PCA projection is useful for inspection, but overlap in that projection cannot establish that two diseases are inseparable.
+YOLO26n can locate several regions in one pass and assign a different label to each. Its 2.51 million parameters made it a compact choice for fine-tuning on one GPU.
 
-### ExG and HSV proposal behavior
+![YOLO26 training heads and the one-to-one prediction path at inference](assets/image/yolo26_enhancements.png)
 
-Excess Green, or ExG, emphasizes pixels whose green channel is stronger than red and blue. HSV thresholds then restrict hue, saturation, and brightness to suppress unlikely vegetation pixels. Connected mask regions become candidate boxes.
+During training, the one-to-many head provides several matches per target. Progressive Loss shifts emphasis toward the one-to-one head, which returns detections without a separate non-maximum suppression step. YOLO26 also uses direct box regression and supports small targets through its label assignment strategy. See the [YOLO26 paper](https://arxiv.org/abs/2606.03748) and [Sapkota et al., Figure 4](https://arxiv.org/pdf/2509.25164#page=6).
 
-![Low-coverage ExG and HSV example with fragmented segmentation and no matched proposal](assets/image/exg_hsv_low_coverage.png)
+### Augmentation and class-aware repetition
 
-In the low-coverage example, discoloration and background vegetation fragment the mask. The two retained blue proposals cover small regions rather than the large red ground-truth object, so no proposal reaches IoU 0.5.
+We fine-tuned the pretrained detector at 640 × 640 for **50 epochs** on a Kaggle Tesla T4. Ultralytics selected a batch size of 22 and AdamW with an initial learning rate of 0.000323. The training pipeline used horizontal and vertical flips, rotation, translation, scaling, HSV jitter, brightness and contrast adjustments, Mosaic and MixUp. Mosaic and MixUp were disabled for the final 10 epochs.
 
-![High-coverage ExG and HSV example with a proposal matching the ground-truth plant region](assets/image/exg_hsv_high_coverage.png)
+![Original training crops and illustrative augmentations for the four repetition tiers](assets/image/yolo_augmentation_preview.png)
 
-The high-coverage example has a clean green foreground and produces one proposal that closely follows the ground-truth box. On 100 sampled training images, however, **the top-two ExG and HSV procedure covers only 29.4% of 153 ground-truth boxes**, with **mean best IoU 0.375**. Clean examples therefore do not represent its typical coverage.
-
-## Modeling choices
-
-### YOLO augmentation and class-aware repetition
-
-![Original crops and YOLO-style augmented previews for the one-times through four-times sampling tiers](assets/image/yolo_augmentation_preview.png)
-
-YOLO training uses horizontal and vertical flips, rotation up to 15 degrees, translation, scaling, mild HSV and contrast changes, Mosaic, and limited MixUp. Underrepresented classes are also repeated according to the training-box tiers described above. Validation and test images remain unchanged.
-
-The classical baseline trains on raw crops. Keeping it unaugmented provides a clear handcrafted-feature reference and avoids changing both the feature representation and training distribution at the same time.
-
-### Classical proposal methods
-
-The classical pipeline evaluates three proposal mechanisms with a strict green mask and an expanded green-yellow-brown mask.
-
-- **ExG and HSV:** form connected regions directly from vegetation-colored pixels.
-- **Watershed:** uses distance-transform markers to separate connected foreground regions before boxes are fitted.
-- **GrabCut:** starts from a coarse rectangle and iteratively separates likely foreground from background using color models and graph cuts.
-
-| Proposal method | Mean best IoU | Hit rate at IoU 0.5 | Mean proposals per image |
-| --- | --- | --- | --- |
-| Watershed, green mask | 0.364 | 32.9% | 1.94 |
-| Watershed, expanded mask | 0.365 | 31.9% | 1.86 |
-| ExG and HSV, green mask | 0.339 | 27.1% | 1.90 |
-| ExG and HSV, expanded mask | 0.316 | 24.4% | 1.73 |
-| GrabCut, green mask | 0.327 | 26.3% | 1.25 |
-| GrabCut, expanded mask | 0.327 | 26.3% | 1.25 |
-
-The expanded mask keeps the green control, then adds yellow or brown only when that color touches nearby green tissue or forms a compact region by itself. Raw yellow and raw brown are the unfiltered color responses, so they still contain soil and speckle that the guarded union rejects.
-
-![Yellow/brown disease image: green control, raw yellow and brown masks, guarded union, and green-mask watershed proposals against the ground-truth box](assets/image/expand_mask_yellow_brown.png)
-
-On this yellow/brown disease image, raw yellow and raw brown are mostly scattered specks. The guarded union stays close to the green control and does not recover the small red ground-truth box. The blue boxes are proposals from watershed with the green mask, and they cover broader leaf regions instead of that tight annotation.
-
-![Median-coverage corn leaf: the green control drops yellow streaks, and the guarded union adds streaks that touch green tissue](assets/image/expand_mask_median.png)
-
-On this median-coverage leaf, the green control drops the yellow streaks. The guarded union adds the streaks that lie against green tissue, so the mask follows more of the leaf than the green control does. The red ground-truth box still covers the whole leaf, while the blue proposals remain partial strips. Expanding the mask changes which pixels count as foreground without producing a box that matches the annotation.
-
-![Validation examples comparing red ground-truth boxes with blue boxes from the selected classical proposal method](assets/image/proposal_methods.png)
-
-**The expanded masks do not consistently improve matching.** Field clutter, overlapping leaves, shadows, severe discoloration, and annotations that include ears or tassels can merge objects, fragment one object into several regions, or select background vegetation. Watershed with the green mask has the highest validation hit rate, but **it still localizes only 32.9% of the objects**.
-
-### How proposal errors affect classification
-
-Using the correct ground-truth crops, the selected enhanced HGB classifier reaches **validation macro-F1 0.432**. When the same classification stage receives matched watershed proposals, **matched-proposal macro-F1 falls to 0.348**. Imperfect boxes include irrelevant background or omit disease regions, changing the features presented to the classifier.
-
-The larger failure occurs before classification: **only 434 of 1,318 validation objects receive a proposal with IoU at least 0.5**. The remaining **884 objects are localization false negatives**, so the classifier never sees them. The low-coverage ExG and HSV example above illustrates this mechanism without claiming a specific class prediction for an unmatched crop.
+Classes with fewer than 10, 10–19, 20–99 and at least 100 training boxes received multipliers of 4, 3, 2 and 1, respectively. Each photograph took the highest multiplier among its labels. This produced **3,765 training entries from 3,398 distinct images**. Validation and test checksums stayed unchanged.
 
 ## YOLO26n results
 
-![Validation examples comparing human ground-truth boxes in red with YOLO26n predictions in blue](assets/image/yolo_predictions.png)
-
-YOLO jointly learns localization and class prediction. In these examples, blue prediction boxes closely follow the red annotations. Numbers printed beside YOLO labels are confidence scores; the separate matching analysis counts a localization hit when IoU is at least 0.5.
-
-Standard YOLO detection metrics:
+The selected checkpoint achieved **0.730 test mAP@0.50** and **0.579 test mAP@0.50:0.95**. The second metric averages performance over ten increasingly strict overlap thresholds.
 
 | Metric | Validation | Test |
-| --- | --- | --- |
-| mAP at 0.5 | 0.695 | 0.744 |
-| mAP at 0.5 to 0.95 | 0.548 | 0.609 |
-| Precision | 0.686 | 0.676 |
-| Recall | 0.689 | 0.675 |
+| --- | ---: | ---: |
+| mAP@0.50 | 0.721 | 0.730 |
+| mAP@0.50:0.95 | 0.566 | 0.579 |
+| Precision | 0.749 | 0.678 |
+| Recall | 0.637 | 0.679 |
 
-Classical and YOLO parity on the validation set:
+### Training dynamics
 
-| Method | Matched macro-F1 | Hit rate at IoU 0.5 |
-| --- | --- | --- |
-| Watershed green plus enhanced HGB | 0.348 | 32.9% |
-| YOLO26n with augmentation and oversampling | 0.802 | 84.4% |
+![Training and validation losses, precision, recall and mean average precision over 50 epochs](assets/image/yolo_training_curves.png)
 
-**The main difference is localization coverage. YOLO matches 1,113 of 1,318 validation objects, compared with 434 for the classical pipeline.** Among matched objects, **YOLO raises macro-F1 from 0.348 to 0.802**. Validation and test mAP describe different image sets, so the higher test value should not be interpreted as improvement caused by testing.
+The blue points show individual epochs and the dotted lines show smoothed trends. Precision, recall and mAP in this chart use **validation data**. Validation mAP@0.50:0.95 rose from 0.040 at epoch 1 to 0.527 at epoch 20 and peaked at 0.568 at epoch 46. The drop in training loss at epoch 41 coincided with disabling Mosaic and MixUp for the final ten epochs.
 
-### Augmentation ablation from matched control runs
+### Per-class results on Kaggle
 
-![Per-class validation recall changes for augmentation and augmentation plus oversampling relative to the YOLO control](assets/image/yolo_recall_change.png)
-
-Positive bars show recall gains over the control run and negative bars show losses. **Augmentation plus oversampling improves several underrepresented classes, but it does not improve every class.** Gains are visible for Corn Purple Discoloration, Corn Insects Damages, and Cassava Bacterial Blight. Changes for classes with only one to four validation objects are highly sensitive to a single detection and should be read together with class support.
+Among classes with similar test support, Corn leaf blight had **0.632 recall** on 244 boxes, compared with 0.816 for Tomato Brown Spots on 256 and 0.804 for Cassava Mosaic on 262. Recall also differed between Tomato healthy (0.500) and Tomato blight leaf (0.862). The [full report](assets/image/main.pdf) includes the validation and test results for every represented class.
 
 ## Limitations
 
-- **Cross-split duplicates:** the audit finds 113 groups of byte-identical files spanning different splits. This leakage can make validation and test results optimistic.
-- **Missing holdout classes:** Corn Charcoal and Tomato bacterial wilt are absent from validation and test, so the study cannot report held-out performance for them.
-- **Small rare-class samples:** several rare classes have only one to four validation examples. Perfect or zero recall on such classes is not a stable estimate.
-- **Matched-only macro-F1:** this metric uses only predictions paired with ground truth at IoU at least 0.5. It excludes unmatched ground-truth objects and unmatched predictions, which are reported separately through hit rate and error counts.
-- The control, augmentation-only, and augmentation-plus-oversampling YOLO experiments came from matched but separate runs. Their comparison depends on preserving the same split, seed, training settings, and evaluation procedure.
-- All images come from the same source dataset. Performance on other farms, cameras, lighting conditions, and regions remains unknown.
+- Visual similarity can group distinct photographs or miss different views of the same plant. Generalization to unseen farms remains untested.
+- Corn Smut had perfect recall on two test boxes. Corn Purple Discoloration had zero recall on one. These samples are too small for stable estimates.
+- A single training run cannot isolate the individual effects of duplicate screening, augmentation and image repetition.
 
 ## Conclusion
 
-The EDA identifies two central difficulties: **severe class imbalance** and **unreliable color-based localization in crowded field scenes**. The enhanced classical classifier performs reasonably on correct crops, but the top-two watershed proposal stage finds only **32.9% of validation objects**. **YOLO26n raises localization coverage to 84.4% and matched macro-F1 to 0.802**, making localization the clearest source of its advantage. Duplicate leakage and very small rare-class holdouts remain the main constraints on these conclusions.
+YOLO26n achieved **0.579 test mAP@0.50:0.95 across 25 represented classes**. The main priorities for further evaluation are missed corn leaf blight and healthy tomato regions, along with independent examples of the two classes absent from both holdouts.
