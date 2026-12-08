@@ -6,7 +6,7 @@ dataset: "[Stroke Prediction](https://www.kaggle.com/datasets/fedesoriano/stroke
 colab: "https://colab.research.google.com/drive/1RPY8iYSJSIQKrHuNFOY_rPZk5jpeMDRQ?usp=sharing"
 notebook: "https://github.com/tatkien/programming-for-ai/blob/main/tabular_part_assingment.ipynb"
 pdf: "assets/tabular/tabular-report.pdf"
-video: ""
+video: "https://youtu.be/GYrOLCSj9Vo"
 ---
 
 ## Stroke Prediction Using Tabular Machine Learning
