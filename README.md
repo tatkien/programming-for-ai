@@ -17,7 +17,7 @@ Roles and GitHub profile links are edited in [docs/content/team.json](docs/conte
 ## Projects
 
 1. **Tabular** — edit [docs/content/tabular.md](docs/content/tabular.md). Figures go in `docs/assets/tabular/`.
-2. **Text** — edit [docs/content/text.md](docs/content/text.md). Figures go in `docs/assets/text/`.
+2. **Text** — [Project page](https://tatkien.github.io/programming-for-ai/text.html) · [Watch the presentation](https://youtu.be/SbF3gHey1ZQ). Edit [docs/content/text.md](docs/content/text.md). Figures go in `docs/assets/text/`.
 3. **Image** — edit [docs/content/image.md](docs/content/image.md). Figures go in `docs/assets/image/`.
 
 Set `status: ready` at the top of a project file when that part is ready for the lecturer. Leave it as `draft` while the section still says "Not yet updated". Image paths in Markdown are relative to `docs/` (for example `assets/image/figure.png`). Colab, notebook, PDF, and YouTube links are the `colab`, `notebook`, `pdf`, and `video` fields in that same file.

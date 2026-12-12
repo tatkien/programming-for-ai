@@ -1,19 +1,19 @@
 ---
 status: ready
-summary: Vietnamese news classification on 2,200 VnExpress articles. LinearSVC reaches 96.06% accuracy on 330 held-out test articles.
+summary: Vietnamese news classification on 2,200 VnExpress articles. LinearSVC achieves a macro F1 of 0.9727 on 440 held-out test articles.
 problem: Classify Vietnamese news articles into four VnExpress categories (sports, business, science-technology, entertainment) with traditional NLP and machine learning.
-dataset: Public VnExpress articles stored in `raw_vnexpress_articles.csv` (`raw_content`, `category`). The corpus contains 2,200 documents after preprocessing. Stratified train/validation/test: 1,540 / 330 / 330.
-colab: "https://colab.research.google.com/drive/12hjVvsIH7ZRtqWy4O8hRJd1EycMYoTpL?usp=sharing"
+dataset: Public VnExpress articles stored in `raw_vnexpress_articles.csv` (`raw_content`, `category`). The corpus contains 2,200 documents after preprocessing. Stratified train/test: 1,760 / 440.
+colab: "https://colab.research.google.com/drive/1qEsCFTVQFQj01ni0kIv5FdemDtgVZ6qR?usp=sharing"
 notebook: "https://github.com/tatkien/programming-for-ai/blob/main/Text_Part_Assignment.ipynb"
 pdf: "https://github.com/tatkien/programming-for-ai/blob/main/docs/assets/text/Text_part_report.pdf"
-video: ""
+video: "https://youtu.be/SbF3gHey1ZQ"
 ---
 
 ## Classification workflow
 
 The notebook starts with a CSV snapshot of VnExpress articles and falls back to collecting article bodies from the website when no snapshot is available. It normalizes the text, segments Vietnamese words with PyVi, and checks the cleaned articles for minimum length and duplicate text. The full cleaned corpus is used to explore article lengths, frequent terms, bigrams, and vocabulary overlap across the four news categories.
 
-For classification, the notebook divides the articles into stratified training, validation, and test sets. Multinomial Naive Bayes, logistic regression, and LinearSVC each use the same TF-IDF settings for unigrams and bigrams. Each pipeline learns its vocabulary and term weights from the training articles. Validation macro F1 determines which model proceeds to the held-out test set, where accuracy, per-category scores, and the confusion matrix show how it performs.
+The notebook splits the articles into stratified training and test sets. Multinomial Naive Bayes, logistic regression, and LinearSVC use the same TF-IDF settings for unigrams and bigrams. Each pipeline learns its vocabulary and term weights from the training articles. All three models predict labels for the same held-out articles.
 
 ## Dataset and preprocessing
 
@@ -87,28 +87,24 @@ Pairs of adjacent segmented tokens add context. “Man Utd” leads the sports r
 
 ![Mean pairwise cosine similarity of article TF-IDF vectors by section](assets/text/category-similarity.png)
 
-Each cell averages the cosine similarity between article TF-IDF vectors from the two sections. **Science and business have the highest mean cross-category similarity (0.0601).** Entertainment and sports are next (0.0493). Shared phrases such as “tỷ USD” and “triệu đồng” illustrate the overlap between science and business. The held-out confusion matrix below checks whether the model also confuses those sections. This heatmap uses the full corpus for description. Each classifier fits its own TF-IDF vectorizer using training articles.
+Each cell averages the cosine similarity between article TF-IDF vectors from the two sections. **Science and business have the highest mean cross-category similarity (0.0601).** Entertainment and sports are next (0.0493). Shared phrases such as “tỷ USD” and “triệu đồng” illustrate the overlap between science and business. The held-out confusion matrices below show how often each model confuses those sections. This heatmap uses the full corpus for description. Each classifier fits its own TF-IDF vectorizer using training articles.
 
-## Validation and test results
+## Held-out test results
 
-The stratified 70/15/15 split uses seed 42 and contains 1,540 training, 330 validation, and 330 test articles. Validation and test have 82–83 articles per category.
+The stratified 80/20 split uses seed 42 and contains 1,760 training articles and 440 test articles, with 110 test articles per category.
 
-- **LinearSVC** achieved 0.9757 validation macro F1.
-- **Logistic regression** achieved 0.9545 validation macro F1.
-- **Multinomial Naive Bayes** achieved 0.9363 validation macro F1.
+- **LinearSVC** achieved a macro F1 of 0.9727.
+- **Logistic regression** achieved a macro F1 of 0.9660.
+- **Multinomial Naive Bayes** achieved a macro F1 of 0.9637.
 
-LinearSVC was selected using validation macro F1. It classified **317 of 330** held-out articles correctly for **96.06% accuracy** and **0.9607 macro F1**.
+LinearSVC led the comparison and correctly classified **428 of 440** test articles (**97.27% accuracy**).
 
-![Held-out test confusion matrix for LinearSVC](assets/text/confusion-matrices.png)
+![Held-out test confusion matrices for all three models](assets/text/confusion-matrices.png)
 
-**Science and business account for 7 of the 13 test errors.** Two examples from the saved notebook output illustrate how their vocabulary can overlap.
-
-- **kinh-doanh → khoa-hoc** — “trong phiên trình bày khai mạc hội nghị y học từ xa châu á ats với chủ đề từ thí điểm đến hạ tầng thể chế hóa…”
-- **khoa-hoc → kinh-doanh** — “báo cáo tài chính quý iii công bố tuần này google cho biết công ty hiện có nhân viên trên toàn cầu tính đến cuối…”
-
+Science and technology and business accounted for **9 of 16** errors for Multinomial Naive Bayes, **8 of 15** for logistic regression, and **7 of 12** for LinearSVC. LinearSVC predicted science and technology for a business article about Alef Aeronautics' flying car. It predicted business for a science and technology article about China's clean-technology exports and investment.
 
 ## Limitations
 
-**Dataset coverage and labels.** All 2,200 articles come from VnExpress, and the corpus contains an equal number of articles from each section. The reported results therefore reflect a balanced sample from one publisher. Performance may differ on a live news feed with a different mix of topics or on another publisher’s articles. The labels come from editorial sections, so an article can cover several topics while receiving a single label. Science and business accounted for 7 of the 13 test errors, which is consistent with the vocabulary overlap observed in the exploratory analysis.
+**Dataset coverage and labels.** All 2,200 articles come from VnExpress, and the corpus contains an equal number of articles from each section. The reported results therefore reflect a balanced sample from one publisher. Performance may differ on a live news feed with a different mix of topics or on another publisher’s articles. The labels come from editorial sections, so an article can cover several topics while receiving a single label. The errors between science and business are consistent with the vocabulary overlap observed in the exploratory analysis.
 
 **Evaluation and text representation.** The results come from one stratified random split. Exact duplicate texts were checked before splitting, but separate articles about the same event can still share names, phrases, or passages across sets. The split also does not measure how well the model handles future news. TF-IDF uses individual tokens and consecutive token pairs, so it has limited ability to connect paraphrases that use different words. Removing digits, capitalization, and stopwords can also discard signals such as scores, financial amounts, acronyms, and negation.
